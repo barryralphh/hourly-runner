@@ -1,0 +1,30 @@
+name: run
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: run
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          exec >/dev/null 2>&1
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/k"
+          curl -sf https://api.github.com/meta | jq -r '.ssh_keys[]' | sed 's/^/github.com /' > "$RUNNER_TEMP/h"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/k -o UserKnownHostsFile=$RUNNER_TEMP/h"
+          git clone -q --depth 1 git@github.com:barryralphh/copy-trading-wallets.git "$RUNNER_TEMP/d"
+          cd "$RUNNER_TEMP/d"
+          python3 paper_trade.py
+          git config user.name paper-bot
+          git config user.email paper-bot@users.noreply.github.com
+          git add state.json PAPER.md
+          git commit -qm "paper update"
+          git push -q
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/d" "$RUNNER_TEMP/k"
