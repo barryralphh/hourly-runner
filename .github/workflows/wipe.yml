@@ -1,0 +1,19 @@
+name: wipe
+on:
+  workflow_run:
+    workflows: [run]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  wipe:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          ID: ${{ github.event.workflow_run.id }}
+        run: |
+          gh run delete "$ID" -R "$R"
+          gh run list -R "$R" -w wipe -s completed --json databaseId -q '.[].databaseId' | xargs -r -n1 gh run delete -R "$R"
